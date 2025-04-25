@@ -1,0 +1,421 @@
+from shiny import App, ui, render, reactive
+import pandas as pd
+import matplotlib.pyplot as plt
+import plotly.express as px
+from shinywidgets import output_widget, render_widget
+
+# Load the data
+data = pd.read_csv("cyberthreat_clean.csv")
+
+# Define the UI
+app_ui = ui.page_navbar(
+    # Landing Page
+    ui.nav_panel("Landing",
+        ui.tags.style("""
+            body {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            }
+            .landing-container {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 20px;
+                background-image: url('https://junohealth.com/hubfs/_images/Blog/Blog%2011%20Top%20EHR%20Cybersecurity%20Threats%20How%20to%20Address%20Them%20&%20Assess%20If%20Your%20Hospital%20Is%20Up%20to%20Speed.jpeg');
+                background-size: cover;
+                background-position: center;
+                color: white;
+                padding: 40px;
+            }
+            .landing-box {
+                background-color: rgba(0, 0, 0, 0.7);
+                padding: 20px;
+                border-radius: 12px;
+                box-shadow: 0 4px 8px rgba(0,0,0,0.4);
+            }
+            .intro-text { color: #FFFF00; }
+            .highlights-text { color: #FF6347; }
+            .who-text { color: #32CD32; }
+            .impact-text { color: #1E90FF; }
+        """),
+        ui.div(
+            {"class": "landing-container"},
+            ui.div(
+                {"class": "landing-box intro-text"},
+                ui.h1("🌐 Global Cybersecurity Threats Dashboard (2015–2024)"),
+                ui.p("Welcome to the Global Cybersecurity Threats Dashboard")
+            ),
+            ui.div(
+                {"class": "landing-box highlights-text"},
+                ui.h2("📊 Key Highlights"),
+                ui.p("• Comprehensive Threat Intelligence"),
+                ui.p("• Dynamic Malware Classification"),
+                ui.p("• Industry-Specific Vulnerabilities"),
+                ui.p("• Global Threat Distribution Map"),
+                ui.p("• Supports Predictive Modeling"),
+                ui.p("• Interactive Visual Exploration")
+            ),
+            ui.div(
+                {"class": "landing-box who-text"},
+                ui.h2("👤 Who Should Use This Dashboard?"),
+                ui.p("• Cybersecurity professionals"),
+                ui.p("• Risk analysts"),
+                ui.p("• Data scientists"),
+                ui.p("• Policy makers"),
+                ui.p("• Students and educators")
+            ),
+            ui.div(
+                {"class": "landing-box impact-text"},
+                ui.h2("🚀 Purpose and Impact"),
+                ui.p("This dashboard democratizes access to cybersecurity intelligence")
+            )
+        )
+    ),
+
+    # Summary Tab
+    ui.nav_panel("Summary",
+        ui.input_numeric(
+            "num_rows",
+            "Number of Rows to Display:",
+            min=1,
+            max=len(data),
+            value=50,
+        ),
+        ui.output_plot("loss_histogram")
+    ),
+
+    # By Country Tab
+    ui.nav_panel("By Country",
+        ui.output_plot("country_bar")
+    ),
+    
+    # Interactive Analysis Tab - FINAL ENHANCED VERSION
+    ui.nav_panel("Interactive Analysis",
+        ui.page_sidebar(
+            ui.sidebar(
+                ui.input_slider("year_range", "Select Year Range:", min=2015, max=2024, value=(2015, 2024)),
+                ui.input_select("attack_type", "Attack Type:", choices=["All"] + sorted(data["attack_type"].unique())),
+                ui.input_checkbox_group("countries", "Select Countries:", 
+                                      choices=sorted(data["country"].unique()),
+                                      selected=sorted(data["country"].unique())[:5]),
+                ui.tags.style("""
+                    .kpi-card {
+                        background: linear-gradient(135deg, #001f3d 0%, #003366 100%);
+                        border-radius: 12px;
+                        padding: 20px;
+                        text-align: center;
+                        box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+                        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                        margin-bottom: 20px;
+                        border: 1px solid rgba(0, 255, 255, 0.2);
+                    }
+                    .kpi-value {
+                        font-size: 32px;
+                        font-weight: bold;
+                        color: #ffffff !important;
+                        text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff;
+                        letter-spacing: 1px;
+                    }
+                    .kpi-label {
+                        font-size: 16px;
+                        color: rgba(255,255,255,0.8);
+                        margin-top: 8px;
+                    }
+                    .data-card {
+                        background-color: rgba(255, 255, 255, 0.1) !important;
+                        border-radius: 8px !important;
+                    }
+                    .data-grid {
+                        background-color: transparent !important;
+                    }
+                    .data-header {
+                        background-color: rgba(0, 0, 0, 0.3) !important;
+                        color: white !important;
+                    }
+                    .data-cell {
+                        background-color: rgba(0, 0, 0, 0.2) !important;
+                        color: white !important;
+                        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+                    }
+                """),
+                ui.div({"class": "kpi-card"},
+                    ui.div({"class": "kpi-value"}, ui.output_text_verbatim("kpi_total")),
+                    ui.div({"class": "kpi-label"}, "Total Incidents")
+                ),
+                ui.div({"class": "kpi-card"},
+                    ui.div({"class": "kpi-value"}, ui.output_text_verbatim("kpi_loss")),
+                    ui.div({"class": "kpi-label"}, "Avg. Financial Loss (M)")
+                ),
+                ui.div({"class": "kpi-card"},
+                    ui.div({"class": "kpi-value"}, ui.output_text_verbatim("kpi_users")),
+                    ui.div({"class": "kpi-label"}, "Total Affected Users")
+                )
+            ),
+            ui.div(
+                {"style": "background: linear-gradient(to right, #0f2027, #203a43, #2c5364); padding: 20px; border-radius: 10px;"},
+                # Row 1: Full width scatter plot
+                ui.div(
+                    {"style": "width: 100%; margin-bottom: 25px;"},
+                    ui.card(
+                        ui.card_header("Threat Analysis Scatter Plot", style="color: white;"),
+                        output_widget("scatter_plotly"),
+                        full_screen=True,
+                        style="background-color: rgba(255, 255, 255, 0.1); height: 500px; width: 100%;"
+                    )
+                ),
+                # Row 2: Two visualizations
+                ui.layout_columns(
+                    ui.card(
+                        ui.card_header("Top Vulnerabilities", style="color: white;"),
+                        output_widget("vulnerability_pie"),
+                        style="background-color: rgba(255, 255, 255, 0.1); height: 400px;"
+                    ),
+                    ui.card(
+                        ui.card_header("Detailed Data View", style="color: white;"),
+                        ui.div({"class": "data-card"},
+                            ui.output_data_frame("detailed_table")
+                        ),
+                        style="height: 400px; width: 100%;"
+                    ),
+                    col_widths=[4, 8],  # Adjusted column widths
+                    gap="20px"
+                ),
+                # Row 3: Map visualization
+                ui.div(
+                    {"style": "width: 100%; margin-top: 25px;"},
+                    ui.card(
+                        ui.card_header("Regional Threat Distribution", style="color: white;"),
+                        output_widget("threat_map"),
+                        full_screen=True,
+                        style="background-color: rgba(255, 255, 255, 0.1); height: 500px; width: 100%;"
+                    )
+                )
+            )
+        )
+    ),
+    title="Cyber Threat Dashboard",
+    bg="#f8f9fa",
+    inverse=False
+)
+
+# Server logic
+def server(input, output, session):
+    # Summary tab plots
+    @render.plot
+    def loss_histogram():
+        num = input.num_rows()
+        df_subset = data.head(num)
+        fig, ax = plt.subplots(figsize=(8, 5))
+        ax.hist(df_subset["financial_loss_millions"].dropna(), bins=10, edgecolor='black', color='#1f77b4')
+        ax.set_title(f"Financial Loss Distribution (Top {num} Records)", fontsize=14)
+        ax.set_xlabel("Financial Loss (in Millions)", fontsize=12)
+        ax.set_ylabel("Frequency", fontsize=12)
+        plt.tight_layout()
+        return fig
+
+    @render.plot
+    def country_bar():
+        avg_loss = data.groupby("country")["financial_loss_millions"].mean().dropna().sort_values(ascending=False).head(10)
+        fig, ax = plt.subplots(figsize=(8, 5))
+        avg_loss.plot(kind="bar", ax=ax, color='#1f77b4', edgecolor="black")
+        ax.set_title("Top 10 Countries by Avg. Financial Loss", fontsize=14)
+        ax.set_ylabel("Avg. Loss (Millions)", fontsize=12)
+        ax.set_xlabel("Country", fontsize=12)
+        plt.tight_layout()
+        return fig
+    
+    # Interactive analysis components
+    @reactive.calc
+    def filtered_data():
+        start, end = input.year_range()
+        df = data[data["year"].str[:4].astype(int).between(start, end)]
+        
+        if input.attack_type() != "All":
+            df = df[df["attack_type"] == input.attack_type()]
+            
+        if input.countries():
+            df = df[df["country"].isin(input.countries())]
+            
+        return df
+
+    @render.text
+    def kpi_total():
+        return f"{len(filtered_data()):,}"
+
+    @render.text
+    def kpi_loss():
+        avg_loss = filtered_data()["financial_loss_millions"].mean()
+        return f"{avg_loss:,.2f}" if not pd.isna(avg_loss) else "0.00"
+
+    @render.text
+    def kpi_users():
+        return f"{filtered_data()['affected_users'].sum():,}"
+
+    @render_widget
+    def scatter_plotly():
+        df = filtered_data()
+        if df.empty:
+            return None
+        fig = px.scatter(
+            df,
+            x="financial_loss_millions",
+            y="affected_users",
+            color="attack_type",
+            size="resolution_hours",
+            hover_data=["country", "industry", "vulnerability_type", "year"],
+            labels={
+                "financial_loss_millions": "Financial Loss (Millions)",
+                "affected_users": "Affected Users",
+                "attack_type": "Attack Type"
+            },
+            color_discrete_sequence=px.colors.qualitative.Prism
+        )
+        fig.update_layout(
+            plot_bgcolor='rgba(0,0,0,0.1)',
+            paper_bgcolor='rgba(0,0,0,0)',
+            height=450,
+            font=dict(color='white'),
+            legend=dict(
+                orientation="h",
+                yanchor="bottom",
+                y=-0.3,
+                xanchor="center",
+                x=0.5
+            ),
+            margin=dict(l=60, r=20, t=40, b=120),  # Increased bottom margin
+            xaxis=dict(
+                title=dict(text="Financial Loss (Millions)", standoff=20),
+                tickangle=-30,
+                tickfont=dict(size=10),
+                showgrid=True,
+                gridcolor='rgba(255,255,255,0.1)'
+            ),
+            yaxis=dict(
+                title=dict(text="Affected Users", standoff=20),
+                tickfont=dict(size=10),
+                showgrid=True,
+                gridcolor='rgba(255,255,255,0.1)'
+            )
+        )
+        return fig
+
+    @render_widget
+    def vulnerability_pie():
+        df = filtered_data()
+        if df.empty:
+            return None
+        vuln_counts = df['vulnerability_type'].value_counts().nlargest(5).reset_index()
+        fig = px.pie(
+            vuln_counts,
+            names='vulnerability_type',
+            values='count',
+            hole=0.3,
+            labels={'count': 'Number of Incidents'},
+            color_discrete_sequence=px.colors.sequential.Plasma
+        )
+        fig.update_layout(
+            height=300,
+            margin=dict(l=20, r=20, t=40, b=100),  # Increased bottom margin
+            showlegend=True,
+            font=dict(size=10, color='white'),
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',
+            legend=dict(
+                orientation="h",
+                yanchor="bottom",
+                y=-0.5,
+                xanchor="center",
+                x=0.5
+            )
+        )
+        fig.update_traces(
+            textposition='inside',
+            textfont_size=10,
+            textinfo='percent'
+        )
+        return fig
+
+    @render.data_frame
+    def detailed_table():
+        df = filtered_data()
+        if df.empty:
+            return render.DataGrid(pd.DataFrame(), height="350px")
+        
+        display_df = df[[
+            'country', 'industry', 'attack_type', 'vulnerability_type',
+            'financial_loss_millions', 'affected_users', 'year'
+        ]].sort_values('financial_loss_millions', ascending=False)
+        
+        return render.DataGrid(
+            display_df,
+            filters=True,
+            height="350px",
+            width="100%"
+        )
+
+    @render_widget
+    def threat_map():
+        df = filtered_data()
+        if df.empty:
+            return None
+            
+        # Aggregate data by country
+        country_data = df.groupby('country').agg({
+            'financial_loss_millions': 'sum',
+            'affected_users': 'sum',
+            'attack_type': 'count'
+        }).reset_index()
+        country_data.rename(columns={'attack_type': 'incident_count'}, inplace=True)
+        
+        fig = px.choropleth(country_data,
+                          locations="country",
+                          locationmode="country names",
+                          color="financial_loss_millions",
+                          hover_name="country",
+                          hover_data={
+                              "financial_loss_millions": ":,.2f",
+                              "affected_users": ":,",
+                              "incident_count": True,
+                              "country": False
+                          },
+                          projection="natural earth",
+                          color_continuous_scale=px.colors.sequential.Plasma,
+                          labels={'financial_loss_millions': 'Financial Loss (Millions)'},
+                          custom_data=['country'])  # Added for interactivity
+        
+        # Add interactive features
+        fig.update_layout(
+            height=450,
+            margin=dict(l=20, r=20, t=40, b=20),
+            geo=dict(
+                showframe=False,
+                showcoastlines=True,
+                projection_type='equirectangular',
+                landcolor='rgb(217, 217, 217)',
+                bgcolor='rgba(0,0,0,0)'
+            ),
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',
+            font=dict(color='white'),
+            clickmode='event+select'  # Enable click interactions
+        )
+        
+        # Add zoom and pan controls
+        fig.update_geos(
+            showcountries=True,
+            countrycolor="Black",
+            showsubunits=True,
+            subunitcolor="rgba(0,0,0,0.2)"
+        )
+        
+        fig.update_coloraxes(
+            colorbar_title="Financial Loss (Millions)",
+            colorbar_tickformat=",.2f"
+        )
+        
+        # Add country selection highlight
+        fig.update_traces(
+            selected=dict(marker=dict(opacity=1)),
+            unselected=dict(marker=dict(opacity=0.6))
+        )
+        return fig
+
+app = App(app_ui, server)
